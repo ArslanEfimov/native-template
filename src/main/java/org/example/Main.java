@@ -1,27 +1,32 @@
 package org.example;
 
-import java.lang.foreign.Arena;
-import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
-import java.lang.foreign.SymbolLookup;
 import java.nio.file.Path;
 
-import static java.lang.foreign.ValueLayout.*;
-
 public class Main {
-    public static void main(String[] args) throws Throwable {
+    public static void main(String[] args) {
         Path path = Path.of(System.getProperty("example.library"));
-        System.out.println("Тестовая библиотека: " + path);
 
-        try (var arena = Arena.ofConfined()) {
-            var library = SymbolLookup.libraryLookup(path, arena);
-            var address = library.find("calculate").orElseThrow();
+        ExampleLibrary example = Native.load(path, ExampleLibrary.class);
 
-            var signature = FunctionDescriptor.of(JAVA_DOUBLE, JAVA_INT, JAVA_DOUBLE, JAVA_FLOAT);
-            var calculate = Linker.nativeLinker().downcallHandle(address, signature);
+        String mathLibraryName = System.getProperty("os.name").startsWith("Mac")
+                ? "libSystem.B.dylib"
+                : "libm.so.6";
 
-            double result = (double) calculate.invokeExact(2, 3.5, 4.0f);
-            System.out.println("calculate(2, 3.5, 4.0f) = " + result);
-        }
+        MathLibrary math = Native.load(mathLibraryName, MathLibrary.class);
+
+        System.out.println("=== Example Library ===");
+
+        System.out.println("calculate: " + example.calculate(2, 3.5, 4.0f));
+        System.out.println("identity64: " + example.identity64(5_000_000_000L));
+        System.out.println("half: " + example.half(-2.5f));
+
+        example.storeValue(42);
+
+        System.out.println("readValue: " + example.readValue() + "\n");
+
+        System.out.println("=== Math Library ===");
+
+        System.out.println("sqrt: " + math.sqrt(16));
+        System.out.println("pow: " + math.pow(2, 10));
     }
 }

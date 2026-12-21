@@ -211,3 +211,33 @@ calculate(2, 3.5, 4.0f) = 16.0
 - [Linker](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/foreign/Linker.html)
 - [MethodHandle](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/invoke/MethodHandle.html)
 - [Java Native Access (JNA)](https://github.com/java-native-access/jna)
+
+## Решение
+
+### Публичный API
+
+Метод `Native.load` возвращает реализацию переданного Java-интерфейса. Библиотеку можно загрузить двумя способами.
+
+- `Native.load(Path path, Class<T> interfaceType)` загружает библиотеку по пути к файлу.
+- `Native.load(String libraryName, Class<T> interfaceType)` загружает библиотеку по имени, например `libSystem.B.dylib` на macOS или `libm.so.6` на Linux с glibc.
+
+По умолчанию имя абстрактного метода совпадает с именем нативной функции. Аннотация `@NativeName` позволяет указать другое имя. Например, в интерфейсе `ExampleLibrary` метод `storeValue` помечен аннотацией `@NativeName("store_value")`.
+
+Методы связываются с функциями при вызове `Native.load`. Если библиотеку загрузить не удалось или в ней нет нужной функции, метод выбрасывает `NativeException`. Неподдерживаемый тип в сигнатуре вызывает `IllegalArgumentException`.
+
+### Правила преобразования типов
+
+Для каждого параметра и возвращаемого значения `NativeTypeMapper` выбирает соответствующее представление FFM.
+
+| Java | C | Представление в FFM |
+|---|---|---|
+| `int` | `int32_t` | `ValueLayout.JAVA_INT` |
+| `long` | `int64_t` | `ValueLayout.JAVA_LONG` |
+| `float` | `float` | `ValueLayout.JAVA_FLOAT` |
+| `double` | `double` | `ValueLayout.JAVA_DOUBLE` |
+| `void` | `void` | `FunctionDescriptor.ofVoid(...)`, только для результата |
+
+### Известные ограничения
+
+- Поддерживаются только типы из таблицы. Строки, массивы, указатели, структуры и классы-обёртки не поддерживаются.
+- Библиотека ищет функцию по имени и не проверяет соответствие Java-сигнатуры фактической сигнатуре функции на C. Ошибка в типах или порядке аргументов может привести к неверному результату или аварийному завершению JVM.
